@@ -4,6 +4,7 @@ import { MAX_RESULT_BYTES, MAX_STDOUT, taskView } from '../../../../../lib/tasks
 import { finalizeJob } from '../../../../../lib/jobs.js';
 import { cleanString, finiteNumber, json, fail, readJson } from '../../../../../lib/http.js';
 import { accrueDeviceCompute } from '../../../../../lib/credits.js';
+import { awardWorkCredit } from '../../../../../lib/ledger.js';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -124,11 +125,17 @@ export async function POST(request) {
     task.status = 'completed';
     task.error = null;
     task.completed_at = now;
-    accrueDeviceCompute(state.devices[deviceId], {
-      durationMs: effectiveDuration,
-      cpuPct: task.metrics.worker_cpu_pct_avg,
-      childCpuPct: task.metrics.child_cpu_pct_avg,
+    const measuredCpu = Math.max(
+      Number(task.metrics.worker_cpu_pct_avg) || 0,
+      Number(task.metrics.child_cpu_pct_avg) || 0,
+    );
+    const promisedCpu = Math.max(1, Number(state.devices[deviceId]?.lending?.cpu_pct) || 20);
+    const credit = awardWorkCredit(state, state.devices[deviceId], {
+      elapsedMs: effectiveDuration,
+      cpuRatio: Math.min(1, measuredCpu / 100 / (promisedCpu / 100)),
+      note: task.job_id ? 'job shard' : 'task',
     });
+    task.credit_awarded = credit.credited;
     settle();
     pruneTasks(state);
 
