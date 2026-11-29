@@ -1,8 +1,8 @@
-import { withStateRead } from '../../../../lib/store.js';
-import { adminGateResponse, isAdminRequest } from '../../../../lib/admin.js';
-import { cancelJob } from '../../../../lib/actions.js';
-import { cleanString, fail, json, readJson } from '../../../../lib/http.js';
-import { jobView } from '../../../../lib/jobs.js';
+import { withStateRead } from '../../../../../lib/store.js';
+import { adminGateResponse, isAdminRequest } from '../../../../../lib/admin.js';
+import { cancelJob } from '../../../../../lib/actions.js';
+import { cleanString, fail, json, readJson } from '../../../../../lib/http.js';
+import { jobView } from '../../../../../lib/jobs.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +40,7 @@ export async function POST(request) {
       return fail(error.message || 'cancel_failed', 400);
     }
   }
-  const { issueFanoutJob } = await import('../../../../lib/actions.js');
+  const { issueFanoutJob } = await import('../../../../../lib/actions.js');
   try {
     const outcome = await issueFanoutJob({
       input: body.input,
