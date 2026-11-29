@@ -104,6 +104,14 @@ export async function POST(request) {
       status: deviceStatus(device),
       wallet: device.wallet,
       credits: device.credits,
+      citizenship: device.citizenship
+        ? {
+            state: device.citizenship.state,
+            address: device.citizenship.address ?? null,
+            compute_units: device.citizenship.compute_units ?? null,
+            terms_version: device.citizenship.terms_version ?? null,
+          }
+        : null,
       lending_request: device.lending_request ?? null,
     };
   });
