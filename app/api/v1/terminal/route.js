@@ -1,11 +1,11 @@
-import { withState, withStateRead } from '../../../../lib/store.js';
-import { adminGateResponse, isAdminRequest } from '../../../../lib/admin.js';
-import { cleanString, fail, json, readJson } from '../../../../lib/http.js';
+import { withState, withStateRead } from '../../../../../lib/store.js';
+import { adminGateResponse, isAdminRequest } from '../../../../../lib/admin.js';
+import { cleanString, fail, json, readJson } from '../../../../../lib/http.js';
 import {
   cancelTerminalCommand,
   issueTerminalCommand,
   terminalHistory,
-} from '../../../../lib/terminal.js';
+} from '../../../../../lib/terminal.js';
 
 export const dynamic = 'force-dynamic';
 

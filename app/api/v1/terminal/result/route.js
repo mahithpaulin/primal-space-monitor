@@ -1,7 +1,7 @@
-import { withState } from '../../../../lib/store.js';
-import { authenticateDevice } from '../../../../lib/auth.js';
-import { cleanString, fail, json, readJson } from '../../../../lib/http.js';
-import { completeTerminalCommand } from '../../../../lib/terminal.js';
+import { withState } from '../../../../../lib/store.js';
+import { authenticateDevice } from '../../../../../lib/auth.js';
+import { cleanString, fail, json, readJson } from '../../../../../lib/http.js';
+import { completeTerminalCommand } from '../../../../../lib/terminal.js';
 
 export const dynamic = 'force-dynamic';
 
