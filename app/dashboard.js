@@ -662,6 +662,141 @@ function InstallPanel() {
 }
 
 
+
+function CoreConsole({ devices }) {
+  const [input, setInput] = useState('uname -a');
+  const [kind, setKind] = useState('auto');
+  const [job, setJob] = useState(null);
+  const [request, setRequest] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const jobId = job?.id || null;
+  const finished = job ? ['completed', 'failed', 'cancelled'].includes(job.status) : false;
+
+  useEffect(() => {
+    if (!jobId || finished) return undefined;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const response = await fetch(`/api/v1/core/run?job_id=${encodeURIComponent(jobId)}`, {
+          cache: 'no-store',
+        });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (!cancelled && payload.job) setJob(payload.job);
+      } catch {
+        // transient error; the next tick retries
+      }
+    };
+    const interval = setInterval(poll, 1500);
+    poll();
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [jobId, finished]);
+
+  async function run() {
+    if (!input.trim()) {
+      setError('Type a command first.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/v1/core/run', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ input, kind }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(payload.error || 'Could not run the request.');
+        return;
+      }
+      setRequest(payload.request || null);
+      setJob(payload.job || null);
+    } catch (requestError) {
+      setError(requestError.message || 'Could not run the request.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const readyNodes = devices.filter((device) => device.status === 'connected' || device.status === 'executing');
+  const detected = request?.kind || null;
+
+  return (
+    <div className="core-console">
+      <div className="core-head">
+        <h3>Compute core console</h3>
+        <span className="muted small">
+          one request · compiled once · executed on every node in parallel
+        </span>
+      </div>
+      <div className="core-input">
+        <select className="task-input" value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Request type">
+          <option value="auto">Auto</option>
+          <option value="shell">Shell</option>
+          <option value="python">Python</option>
+          <option value="http">HTTP</option>
+        </select>
+        <input
+          className="task-input task-wide mono"
+          value={input}
+          onChange={(event) => setInput(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') run();
+          }}
+          placeholder="uname -a"
+          aria-label="Core request"
+          spellCheck={false}
+        />
+        <button type="button" className="primary" disabled={busy} onClick={run}>
+          Run on all nodes
+        </button>
+      </div>
+      <p className="muted small">
+        {readyNodes.length} node(s) ready. Auto detects a URL, Python (def main) or a shell command.
+        {detected ? ` Last request ran as ${detected}` : ''}
+        {request?.fingerprint ? ` · core ${request.fingerprint}` : ''}
+      </p>
+      {error ? <div className="notice error">{error}</div> : null}
+      {job ? (
+        <div className="core-results">
+          <div className="core-results-head">
+            <span className="mono small">job {job.id.slice(0, 8)}</span>
+            <span className="muted small">
+              {job.status} · {job.progress?.completed ?? 0}/{job.shard_count} shard(s)
+            </span>
+          </div>
+          <ul className="terminal-list">
+            {(job.shards || []).map((shard) => (
+              <li key={shard.id} className="terminal-entry">
+                <div className="terminal-head">
+                  <span className="mono small">
+                    node {shard.index} · {shard.device_name || 'waiting for a node'}
+                  </span>
+                  <span className="muted small">
+                    {shard.status}
+                    {shard.duration_ms !== null && shard.duration_ms !== undefined ? ` · ${shard.duration_ms}ms` : ''}
+                    {shard.error ? ` · ${shard.error}` : ''}
+                  </span>
+                </div>
+                {shard.stdout ? <pre className="terminal-output">{shard.stdout}</pre> : null}
+                {shard.value !== null && shard.value !== undefined && !shard.stdout ? (
+                  <pre className="terminal-output">{JSON.stringify(shard.value, null, 2)}</pre>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function TerminalPanel({ devices, deviceId, onSelect, command, setCommand, onRun, commands, busy, onCancel }) {
   const enabled = devices.filter((device) => device.terminal?.enabled);
   if (!enabled.length) {
@@ -1315,6 +1450,7 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
           <h2>Remote terminal</h2>
           <span className="muted small">runs on your nodes · opt-in · every command is logged</span>
         </div>
+        <CoreConsole devices={devices} />
         <TerminalPanel
           devices={devices}
           deviceId={terminalDevice}

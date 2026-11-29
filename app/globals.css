@@ -930,3 +930,48 @@ tr:last-child td {
   max-height: 320px;
   overflow-y: auto;
 }
+
+.core-console {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1px solid rgba(95, 227, 192, 0.22);
+  border-radius: 14px;
+  padding: 14px;
+  background: rgba(8, 20, 18, 0.72);
+  margin-bottom: 16px;
+}
+
+.core-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.core-input {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.core-input .task-input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.core-results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.core-results-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
