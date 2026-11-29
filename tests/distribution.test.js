@@ -5,6 +5,8 @@ import {
   activeTaskCounts,
   deviceCapacity,
   planShardAssignments,
+  preferredAssignmentReady,
+  PREFERRED_WAIT_MS,
   recentFailureCounts,
 } from '../lib/distribution.js';
 
@@ -101,4 +103,13 @@ test('recentFailureCounts ignores old failures', () => {
 test('plan returns empty without devices or shards', () => {
   assert.deepEqual(planShardAssignments({ devices: [], shardCount: 3 }), []);
   assert.deepEqual(planShardAssignments({ devices: [device('a')], shardCount: 0 }), []);
+});
+
+test('preferred assignments wait before other devices steal them', () => {
+  const now = Date.now();
+  const task = { preferred_device_id: 'one', assigned_at: new Date(now - 1000).toISOString() };
+  assert.equal(preferredAssignmentReady(task, now), false);
+  const old = { preferred_device_id: 'one', assigned_at: new Date(now - PREFERRED_WAIT_MS - 1000).toISOString() };
+  assert.equal(preferredAssignmentReady(old, now), true);
+  assert.equal(preferredAssignmentReady({ preferred_device_id: null }, now), true);
 });

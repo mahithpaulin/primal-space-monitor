@@ -4,6 +4,7 @@ import { taskView } from '../../../../../lib/tasks.js';
 import { cleanString, json, fail, readJson } from '../../../../../lib/http.js';
 import { normalizeWorkloads } from '../../../../../lib/workloads.js';
 import { sweepStore } from '../../../../../lib/scheduler.js';
+import { preferredAssignmentReady } from '../../../../../lib/distribution.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -57,6 +58,7 @@ export async function POST(request) {
       .filter((task) => task.device_id === null || task.device_id === deviceId)
       .filter((task) => supported.includes(task.workload))
       .filter((task) => Date.parse(task.deadline_at) >= now)
+      .filter((task) => task.preferred_device_id === deviceId || preferredAssignmentReady(task, now))
       .sort((a, b) => {
         const preferred = Number(b.preferred_device_id === deviceId) - Number(a.preferred_device_id === deviceId);
         if (preferred) return preferred;
