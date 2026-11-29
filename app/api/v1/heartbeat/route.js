@@ -4,6 +4,7 @@ import { sanitizeAgent, sanitizeCaps, sanitizeLending, sanitizeMetrics, sanitize
 import { cleanString, json, fail, readJson } from '../../../../lib/http.js';
 import { deviceStatus, offlineSeconds } from '../../../../lib/status.js';
 import { normalizeWorkloads } from '../../../../lib/workloads.js';
+import { reconcileCitizenship } from '../../../../lib/citizenship.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,7 @@ export async function POST(request) {
     device.metrics = metrics;
     device.worker = worker;
     device.last_heartbeat = now;
+    reconcileCitizenship(state, device);
     if (Object.prototype.hasOwnProperty.call(body, 'terminal')) {
       device.terminal = { ...terminal, updated_at: now };
     }
