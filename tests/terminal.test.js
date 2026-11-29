@@ -71,8 +71,8 @@ test('terminal queue is capped per device', () => {
 
 test('cancelTerminalCommand finalizes and history is newest first', () => {
   const state = stateWithDevice();
-  const first = issueTerminalCommand(state, { deviceId: 'dev', command: 'sleep 1' });
-  const second = issueTerminalCommand(state, { deviceId: 'dev', command: 'pwd' });
+  const first = issueTerminalCommand(state, { deviceId: 'dev', command: 'sleep 1', now: 1000 });
+  const second = issueTerminalCommand(state, { deviceId: 'dev', command: 'pwd', now: 2000 });
   const cancelled = cancelTerminalCommand(state, first.id);
   assert.equal(cancelled.status, 'cancelled');
   const history = terminalHistory(state, 'dev');
