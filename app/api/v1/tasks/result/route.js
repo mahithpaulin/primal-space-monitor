@@ -93,10 +93,10 @@ export async function POST(request) {
       task.error = cleanString(body.error, 200) || 'worker_reported_failure';
       task.verified = false;
       task.completed_at = now;
-      accrueDeviceCompute(state.devices[deviceId], {
-        durationMs: effectiveDuration,
-        cpuPct: task.metrics.worker_cpu_pct_avg,
-        childCpuPct: task.metrics.child_cpu_pct_avg,
+      settleWork(state, state.devices[deviceId], {
+        elapsedMs: effectiveDuration,
+        cpuRatio: null,
+        note: 'failed task',
         earn: false,
       });
       settle();

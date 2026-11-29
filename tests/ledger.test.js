@@ -133,3 +133,14 @@ test('settleWork does not pay non-lenders', () => {
   assert.equal(outcome.credited, 0);
   assert.equal(outcome.reason, 'lending_disabled');
 });
+
+test('settleWork can record usage without minting credit', () => {
+  const state = { ledger_events: {}, devices: {} };
+  const device = certifiedDevice();
+  state.devices.dev = device;
+  const outcome = settleWork(state, device, { elapsedMs: 60000, cpuRatio: 1, earn: false });
+  assert.equal(outcome.credited, 0);
+  assert.equal(outcome.reason, 'no_earn');
+  assert.equal(device.credits.minutes_used, 1);
+  assert.equal(Object.keys(state.ledger_events).length, 0);
+});
