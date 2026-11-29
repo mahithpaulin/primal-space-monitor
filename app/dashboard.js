@@ -30,6 +30,7 @@ const DASHBOARD_SECTIONS = [
   { id: 'devices', label: 'Devices' },
   { id: 'wallet', label: 'Wallet' },
   { id: 'comms', label: 'Messages & agents' },
+  { id: 'terminal', label: 'Terminal' },
   { id: 'apps', label: 'Apps' },
 ];
 
@@ -660,6 +661,85 @@ function InstallPanel() {
   );
 }
 
+
+function TerminalPanel({ devices, deviceId, onSelect, command, setCommand, onRun, commands, busy, onCancel }) {
+  const enabled = devices.filter((device) => device.terminal?.enabled);
+  if (!enabled.length) {
+    return (
+      <div className="empty-card">
+        <h3>No node allows a remote terminal yet</h3>
+        <p className="muted">
+          Enable it on a node you control: run <code>primal terminal enable</code> on the CLI or desktop
+          app. Commands execute on that node, and every command and output stays in this log.
+        </p>
+      </div>
+    );
+  }
+  const selected = enabled.find((device) => device.id === deviceId) || enabled[0];
+  return (
+    <div className="terminal-panel">
+      <div className="terminal-bar">
+        <select
+          className="task-input"
+          value={selected.id}
+          onChange={(event) => onSelect(event.target.value)}
+          aria-label="Terminal device"
+        >
+          {enabled.map((device) => (
+            <option key={device.id} value={device.id}>
+              {device.name} ({device.status})
+            </option>
+          ))}
+        </select>
+        <span className="muted small">
+          {selected.terminal?.shell || 'shell'} · {selected.terminal?.host || 'node'} · opt-in
+        </span>
+      </div>
+      <div className="terminal-input">
+        <input
+          className="task-input task-wide mono"
+          value={command}
+          onChange={(event) => setCommand(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') onRun(selected.id);
+          }}
+          placeholder="uname -a"
+          aria-label="Terminal command"
+          spellCheck={false}
+        />
+        <button type="button" className="primary" disabled={busy} onClick={() => onRun(selected.id)}>
+          Run
+        </button>
+      </div>
+      {commands.length === 0 ? (
+        <p className="muted empty">No commands yet. Output appears here after the node runs them.</p>
+      ) : (
+        <ul className="terminal-list">
+          {commands.map((item) => (
+            <li key={item.id} className="terminal-entry">
+              <div className="terminal-head">
+                <code className="mono">$ {item.command}</code>
+                <span className="muted small">
+                  {item.status}
+                  {item.exit_code !== null && item.exit_code !== undefined ? ` · exit ${item.exit_code}` : ''}
+                  {' · '}{formatAge(item.created_at)}
+                </span>
+                {['pending', 'delivered', 'running'].includes(item.status) ? (
+                  <button type="button" className="ghost small" disabled={busy} onClick={() => onCancel(item.id)}>
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
+              {item.output ? <pre className="terminal-output">{item.output}</pre> : null}
+              {item.error ? <p className="muted small">{item.error}</p> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function Dashboard({ initialDevices, initialTasks, initialJobs = [], initialMessages = [], initialGroups = [], initialSummary, initialCurrency }) {
   const [devices, setDevices] = useState(initialDevices);
   const [tasks, setTasks] = useState(initialTasks);
@@ -684,6 +764,11 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
 
   const [composeTo, setComposeTo] = useState('');
   const [composeBody, setComposeBody] = useState('');
+
+  const [terminalDevice, setTerminalDevice] = useState('');
+  const [terminalCommand, setTerminalCommand] = useState('uname -a');
+  const [terminalCommands, setTerminalCommands] = useState([]);
+  const [terminalBusy, setTerminalBusy] = useState(false);
 
   const [lastUpdated, setLastUpdated] = useState(Date.now());
   const [pending, startTransition] = useTransition();
@@ -715,6 +800,31 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
       setError(fetchError.message);
     }
   }
+
+  async function refreshTerminal(deviceId) {
+    if (!deviceId) return;
+    try {
+      const response = await fetch(`/api/v1/terminal?device_id=${encodeURIComponent(deviceId)}`, {
+        cache: 'no-store',
+      });
+      if (!response.ok) return;
+      const payload = await response.json();
+      setTerminalCommands(payload.commands || []);
+    } catch {
+      // transient monitor error; the next poll retries
+    }
+  }
+
+  useEffect(() => {
+    if (section !== 'terminal') return undefined;
+    const enabled = devices.filter((device) => device.terminal?.enabled);
+    const target = enabled.find((device) => device.id === terminalDevice) || enabled[0];
+    if (!target) return undefined;
+    if (target.id !== terminalDevice) setTerminalDevice(target.id);
+    refreshTerminal(target.id);
+    const interval = setInterval(() => refreshTerminal(target.id), 3000);
+    return () => clearInterval(interval);
+  }, [section, terminalDevice, devices]);
 
   useEffect(() => {
     let cancelled = false;
@@ -797,6 +907,59 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
       setNotice(result.ok ? result.message : result.error);
       if (result.ok) refresh();
     });
+  }
+
+  async function runTerminal(deviceId) {
+    if (!terminalCommand.trim()) {
+      setNotice('Enter a command first.');
+      return;
+    }
+    setTerminalBusy(true);
+    try {
+      const response = await fetch('/api/v1/terminal', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ device_id: deviceId, command: terminalCommand }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setNotice(friendlyTerminalError(payload.error || 'Command failed.'));
+        return;
+      }
+      setTerminalCommand('');
+      setNotice('Command queued. The node runs it on its next poll.');
+      refreshTerminal(deviceId);
+    } catch (requestError) {
+      setNotice(requestError.message || 'Command failed.');
+    } finally {
+      setTerminalBusy(false);
+    }
+  }
+
+  async function cancelTerminal(commandId) {
+    setTerminalBusy(true);
+    try {
+      const response = await fetch('/api/v1/terminal', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action: 'cancel', command_id: commandId }),
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        setNotice(friendlyTerminalError(payload.error || 'Could not cancel.'));
+      }
+      if (terminalDevice) refreshTerminal(terminalDevice);
+    } finally {
+      setTerminalBusy(false);
+    }
+  }
+
+  function friendlyTerminalError(text) {
+    if (text.includes('terminal_disabled')) return 'That node has not enabled the remote terminal.';
+    if (text.includes('terminal_queue_full')) return 'Too many pending commands on that node.';
+    if (text.includes('command_too_long')) return 'Commands are limited to 2000 characters.';
+    if (text.includes('command_required')) return 'Enter a command first.';
+    return text;
   }
 
   function sendMessage() {
@@ -1144,6 +1307,26 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
         <MessageFeed messages={messages} devices={devices} />
       </section>
         </>
+      ) : null}
+
+      {section === 'terminal' ? (
+        <section className="section">
+        <div className="section-head">
+          <h2>Remote terminal</h2>
+          <span className="muted small">runs on your nodes · opt-in · every command is logged</span>
+        </div>
+        <TerminalPanel
+          devices={devices}
+          deviceId={terminalDevice}
+          onSelect={setTerminalDevice}
+          command={terminalCommand}
+          setCommand={setTerminalCommand}
+          onRun={runTerminal}
+          commands={terminalCommands}
+          busy={terminalBusy}
+          onCancel={cancelTerminal}
+        />
+        </section>
       ) : null}
 
       {section === 'work' ? (

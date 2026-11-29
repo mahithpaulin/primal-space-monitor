@@ -1,6 +1,6 @@
 import { withState } from '../../../../lib/store.js';
 import { authenticateDevice } from '../../../../lib/auth.js';
-import { sanitizeAgent, sanitizeCaps, sanitizeLending, sanitizeMetrics, sanitizeProfile, sanitizeWallet, sanitizeWorker } from '../../../../lib/device.js';
+import { sanitizeAgent, sanitizeCaps, sanitizeLending, sanitizeMetrics, sanitizeProfile, sanitizeTerminal, sanitizeWallet, sanitizeWorker } from '../../../../lib/device.js';
 import { cleanString, json, fail, readJson } from '../../../../lib/http.js';
 import { deviceStatus, offlineSeconds } from '../../../../lib/status.js';
 import { normalizeWorkloads } from '../../../../lib/workloads.js';
@@ -28,10 +28,14 @@ export async function POST(request) {
     const wallet = sanitizeWallet(body.wallet);
     const caps = sanitizeCaps(body.caps);
     const agent = sanitizeAgent(body.agent);
+    const terminal = sanitizeTerminal(body.terminal);
 
     device.metrics = metrics;
     device.worker = worker;
     device.last_heartbeat = now;
+    if (Object.prototype.hasOwnProperty.call(body, 'terminal')) {
+      device.terminal = { ...terminal, updated_at: now };
+    }
     device.disconnected_at = null;
     if (cliVersion) device.cli_version = cliVersion;
     if (Object.prototype.hasOwnProperty.call(body, 'workloads')) device.workloads = workloads;

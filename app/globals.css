@@ -868,3 +868,65 @@ tr:last-child td {
 .block {
   display: block;
 }
+
+.terminal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.terminal-input {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.terminal-input .task-input {
+  flex: 1;
+}
+
+.terminal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.terminal-entry {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgba(6, 12, 10, 0.6);
+}
+
+.terminal-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.terminal-output {
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #060b09;
+  color: #b8f5d8;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+}
