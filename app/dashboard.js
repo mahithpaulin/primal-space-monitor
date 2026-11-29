@@ -1421,14 +1421,14 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
 
       {section === 'overview' ? (
         <section className="stats" aria-label="Overview">
-          <StatCard label="Registered devices" value={summary?.total_registered ?? devices.length} detail={`${registeredOnly} awaiting heartbeat`} />
+          <StatCard label="Registered nodes" value={summary?.total_registered ?? devices.length} detail={`${registeredOnly} awaiting heartbeat`} />
           <StatCard label="Connected" value={connected} detail="heartbeat fresh" />
           <StatCard label="Offline" value={offline} detail={`expires after ${summary?.offline_after_seconds ?? 90}s`} />
-          <StatCard label="Active workers" value={summary?.active_workers ?? 0} detail="compute opted in" />
-          <StatCard label="Available RAM" value={formatMb(summary?.total_available_ram_mb)} detail="connected workers" />
-          <StatCard label="Active tasks" value={summary?.active_tasks ?? 0} detail={`${summary?.executing ?? 0} executing`} />
-          <StatCard label="Compute units" value={summary?.total_compute_units ?? 0} detail={`${summary?.lending_devices ?? 0} devices lending`} />
-          <StatCard label="CU balance" value={`${(currency.summary?.total_balance ?? 0).toFixed(2)}`} detail="spendable currency" />
+          <StatCard label="Certified citizens" value={citizens.filter((citizen) => citizen.state === 'certified').length} detail={`${citizens.length} registered`} />
+          <StatCard label="Lending nodes" value={summary?.active_workers ?? 0} detail="compute opted in" />
+          <StatCard label="Available RAM" value={formatMb(summary?.total_available_ram_mb)} detail="connected nodes" />
+          <StatCard label="Active work" value={summary?.active_tasks ?? 0} detail={`${summary?.executing ?? 0} executing`} />
+          <StatCard label="Treasury" value={`${(currency.summary?.total_balance ?? 0).toFixed(2)} CU`} detail="spendable credit" />
         </section>
       ) : null}
 
