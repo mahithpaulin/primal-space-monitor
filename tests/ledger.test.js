@@ -8,6 +8,7 @@ import {
   ledgerSummary,
   presenceCredit,
   PRESENCE_CREDIT_PER_INTERVAL,
+  settleWork,
   workCredit,
 } from '../lib/ledger.js';
 
@@ -16,6 +17,7 @@ function certifiedDevice(overrides = {}) {
     id: 'dev',
     name: 'Citizen',
     cpu_cores: 8,
+    lending: { enabled: true, minutes_per_hour: 60, cpu_pct: 20 },
     metrics: { ram_total_mb: 4096, ram_available_mb: 2048 },
     citizenship: {
       state: 'certified',
@@ -111,3 +113,23 @@ test('ledger summary separates presence, work and spending', () => {
 function round(value) {
   return Math.round(value * 1000000) / 1000000;
 }
+
+test('settleWork respects the hourly lending allowance', () => {
+  const state = { ledger_events: {}, devices: {} };
+  const device = certifiedDevice({ lending: { enabled: true, minutes_per_hour: 1, cpu_pct: 20 } });
+  state.devices.dev = device;
+  const first = settleWork(state, device, { elapsedMs: 600000, cpuRatio: 1 });
+  assert.equal(first.minutes, 1);
+  const second = settleWork(state, device, { elapsedMs: 600000, cpuRatio: 1 });
+  assert.equal(second.credited, 0);
+  assert.equal(device.credits.minutes_used, 1);
+});
+
+test('settleWork does not pay non-lenders', () => {
+  const state = { ledger_events: {}, devices: {} };
+  const device = certifiedDevice({ lending: { enabled: false } });
+  state.devices.dev = device;
+  const outcome = settleWork(state, device, { elapsedMs: 3600000, cpuRatio: 1 });
+  assert.equal(outcome.credited, 0);
+  assert.equal(outcome.reason, 'lending_disabled');
+});
