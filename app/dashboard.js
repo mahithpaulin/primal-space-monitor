@@ -25,13 +25,16 @@ const WORKLOAD_LABELS = {
 };
 
 const DASHBOARD_SECTIONS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'work', label: 'Work & history' },
-  { id: 'devices', label: 'Devices' },
-  { id: 'wallet', label: 'Wallet' },
-  { id: 'comms', label: 'Messages & agents' },
-  { id: 'terminal', label: 'Terminal' },
-  { id: 'apps', label: 'Apps' },
+  { id: 'overview', label: 'City hall' },
+  { id: 'work', label: 'City works' },
+  { id: 'devices', label: 'Citizens' },
+  { id: 'neighbourhood', label: 'Neighbourhood' },
+  { id: 'districts', label: 'Districts' },
+  { id: 'wallet', label: 'Treasury' },
+  { id: 'benefits', label: 'Benefits' },
+  { id: 'comms', label: 'Town hall' },
+  { id: 'terminal', label: 'Dispatch' },
+  { id: 'apps', label: 'Install' },
 ];
 
 const DESKTOP_RELEASES = {
@@ -593,6 +596,138 @@ function AgentPanel({ devices, groups }) {
   );
 }
 
+
+function NeighbourhoodPanel({ citizens, viewerAddress }) {
+  if (!citizens.length) {
+    return <p className="muted empty">No certified citizens yet. A device becomes a citizen after it accepts the charter.</p>;
+  }
+  return (
+    <ul className="citizen-list">
+      {citizens.map((citizen, index) => (
+        <li key={citizen.device_id} className="citizen-row">
+          <span className="citizen-rank">{String(index + 1).padStart(2, '0')}</span>
+          <div className="citizen-main">
+            <span className="mono">{citizen.address || 'unassigned'}</span>
+            <span className="muted small">
+              {citizen.name} · {citizen.status} · {citizen.connections} connection(s)
+              {citizen.districts?.length ? ` · ${citizen.districts.map((d) => d.name).join(', ')}` : ''}
+            </span>
+          </div>
+          <span className="muted small">
+            units {citizen.compute_units ?? 0} · {Number(citizen.balance ?? 0).toFixed(3)} CU
+          </span>
+          {viewerAddress && citizen.address === viewerAddress ? <span className="muted small">you</span> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DistrictsPanel({ districts, citizens, target, onTarget, onJoin, onLeave, onCreate, busy }) {
+  return (
+    <div className="district-panel">
+      <div className="district-create">
+        <select
+          className="task-input"
+          value={target || ''}
+          onChange={(event) => onTarget(event.target.value)}
+          aria-label="Citizen acting in the district"
+        >
+          <option value="">Select citizen</option>
+          {citizens.map((citizen) => (
+            <option key={citizen.device_id} value={citizen.device_id}>
+              {citizen.address || citizen.name}
+            </option>
+          ))}
+        </select>
+        <input
+          className="task-input task-wide"
+          placeholder="Found a new district"
+          aria-label="New district name"
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && event.target.value.trim()) {
+              onCreate(event.target.value);
+              event.target.value = '';
+            }
+          }}
+        />
+      </div>
+      {districts.length === 0 ? (
+        <p className="muted empty">No districts yet. Found the first one.</p>
+      ) : (
+        <ul className="citizen-list">
+          {districts.map((district) => (
+            <li key={district.id} className="citizen-row">
+              <div className="citizen-main">
+                <span className="mono">{district.name}</span>
+                <span className="muted small">
+                  {district.kind} · {district.member_count} member(s) · {district.post_count} post(s)
+                  {district.description ? ` · ${district.description}` : ''}
+                </span>
+              </div>
+              <button type="button" className="ghost small" disabled={busy || !target} onClick={() => onJoin(district.id)}>
+                Join
+              </button>
+              <button type="button" className="ghost small" disabled={busy || !target} onClick={() => onLeave(district.id)}>
+                Leave
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function BenefitsPanel({ benefits, citizens, target, onTarget, onRedeem, busy }) {
+  const selected = citizens.find((citizen) => citizen.device_id === target) || null;
+  const owned = new Set((selected?.redeemed || []).map((item) => item.id));
+  return (
+    <div className="benefits-panel">
+      <div className="section-head">
+        <h2>City perks</h2>
+        <span className="muted small">
+          {selected
+            ? `${selected.address || selected.name} · ${Number(selected.balance ?? 0).toFixed(3)} CU`
+            : 'pick a citizen to redeem for'}
+        </span>
+      </div>
+      <select
+        className="task-input"
+        value={target || ''}
+        onChange={(event) => onTarget(event.target.value)}
+        aria-label="Citizen for redemption"
+      >
+        <option value="">Select citizen</option>
+        {citizens.map((citizen) => (
+          <option key={citizen.device_id} value={citizen.device_id}>
+            {citizen.address || citizen.name} · {Number(citizen.balance ?? 0).toFixed(3)} CU
+          </option>
+        ))}
+      </select>
+      <div className="benefit-grid">
+        {benefits.map((benefit) => (
+          <article key={benefit.id} className="benefit-card">
+            <div className="install-head">
+              <h3>{benefit.label}</h3>
+              <span className="muted small">{benefit.cost} CU</span>
+            </div>
+            <p className="muted">{benefit.description}</p>
+            <button
+              type="button"
+              className="ghost small"
+              disabled={busy || !selected || owned.has(benefit.id) || Number(selected.balance ?? 0) < benefit.cost}
+              onClick={() => onRedeem(benefit.id)}
+            >
+              {owned.has(benefit.id) ? 'Owned' : 'Redeem'}
+            </button>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function InstallPanel() {
   return (
     <div className="install-grid">
@@ -882,6 +1017,7 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
   const [messages, setMessages] = useState(initialMessages);
   const [groups] = useState(initialGroups);
   const [currency, setCurrency] = useState(initialCurrency || { summary: {}, transfers: [] });
+  const [treasury, setTreasury] = useState({ presence: 0, work: 0, spent: 0, citizens: 0 });
   const [summary, setSummary] = useState(initialSummary);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
@@ -899,6 +1035,13 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
 
   const [composeTo, setComposeTo] = useState('');
   const [composeBody, setComposeBody] = useState('');
+
+  const [citizens, setCitizens] = useState([]);
+  const [districts, setDistricts] = useState([]);
+  const [benefits, setBenefits] = useState([]);
+  const [benefitCitizens, setBenefitCitizens] = useState([]);
+  const [benefitTarget, setBenefitTarget] = useState('');
+  const [neighbourhood, setNeighbourhood] = useState([]);
 
   const [terminalDevice, setTerminalDevice] = useState('');
   const [terminalCommand, setTerminalCommand] = useState('uname -a');
@@ -929,10 +1072,104 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
       setJobs(jobsPayload.jobs || []);
       setMessages(messagesPayload.messages || []);
       setCurrency(currencyPayload);
+      refreshCity();
+      refreshDistricts();
+      refreshNeighbourhood();
       setLastUpdated(Date.now());
       setError(null);
     } catch (fetchError) {
       setError(fetchError.message);
+    }
+  }
+
+  async function refreshCity() {
+    try {
+      const [citizensResponse, treasuryResponse, benefitsResponse] = await Promise.all([
+        fetch('/api/v1/city/request?view=citizens', { cache: 'no-store' }),
+        fetch('/api/v1/treasury', { cache: 'no-store' }),
+        fetch('/api/v1/benefits', { cache: 'no-store' }),
+      ]);
+      if (citizensResponse.ok) {
+        const payload = await citizensResponse.json();
+        setCitizens(payload.citizens || []);
+      }
+      if (treasuryResponse.ok) {
+        const payload = await treasuryResponse.json();
+        setTreasury(payload.treasury || {});
+      }
+      if (benefitsResponse.ok) {
+        const payload = await benefitsResponse.json();
+        setBenefits(payload.benefits || []);
+        setBenefitCitizens(payload.citizens || []);
+      }
+    } catch {
+      // transient city hall error; the next refresh retries
+    }
+  }
+
+  async function refreshDistricts() {
+    try {
+      const response = await fetch('/api/v1/districts?device_id=operator', { cache: 'no-store' });
+      if (!response.ok) return;
+      const payload = await response.json();
+      setDistricts(payload.districts || []);
+    } catch {
+      // transient error
+    }
+  }
+
+  async function refreshNeighbourhood() {
+    try {
+      const response = await fetch('/api/v1/neighbourhood?device_id=operator', { cache: 'no-store' });
+      if (!response.ok) return;
+      const payload = await response.json();
+      setNeighbourhood(payload.citizens || []);
+    } catch {
+      // transient error
+    }
+  }
+
+  async function districtAction(action, payload) {
+    setTerminalBusy(true);
+    try {
+      const response = await fetch('/api/v1/districts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, device_id: benefitTarget || undefined, ...payload }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setNotice(result.error || 'District action failed.');
+        return;
+      }
+      setNotice(`${action} ok`);
+      refreshDistricts();
+    } finally {
+      setTerminalBusy(false);
+    }
+  }
+
+  async function redeemBenefit(benefitId) {
+    setTerminalBusy(true);
+    try {
+      if (!benefitTarget) {
+        setNotice('Pick a citizen to redeem for first.');
+        return;
+      }
+      const response = await fetch('/api/v1/benefits', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ device_id: benefitTarget, benefit_id: benefitId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setNotice(result.error === 'insufficient_balance' ? 'Not enough CU for that perk yet.' : result.error || 'Redeem failed.');
+        return;
+      }
+      setNotice(`Redeemed ${benefitId}`);
+      refreshCity();
+    } finally {
+      setTerminalBusy(false);
     }
   }
 
@@ -1347,6 +1584,32 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
         <>
       <section className="section">
         <div className="section-head">
+          <h2>Citizens</h2>
+          <span className="muted small">address · certification · treasury balance</span>
+        </div>
+        {citizens.length ? (
+          <ul className="citizen-list">
+            {citizens.map((citizen) => (
+              <li key={citizen.device_id} className="citizen-row">
+                <div className="citizen-main">
+                  <span className="mono">{citizen.address || 'unassigned'}</span>
+                  <span className="muted small">
+                    {citizen.name} · {citizen.state} · {citizen.compute_units ?? 0} units · {citizen.ram_mb ?? 0} MB
+                  </span>
+                </div>
+                <span className="muted small">
+                  {Number(citizen.balance ?? 0).toFixed(3)} CU · spent {Number(citizen.spent_total ?? 0).toFixed(3)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted empty">No citizens certified yet. A device accepts the charter to become one.</p>
+        )}
+      </section>
+
+      <section className="section">
+        <div className="section-head">
           <h2>Devices</h2>
           <span className="muted small">capabilities are advertised in each heartbeat</span>
         </div>
@@ -1377,12 +1640,57 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
         </>
       ) : null}
 
+      {section === 'neighbourhood' ? (
+        <section className="section">
+          <div className="section-head">
+            <h2>Neighbourhood</h2>
+            <span className="muted small">citizens ranked by how connected they are to the city</span>
+          </div>
+          <NeighbourhoodPanel citizens={neighbourhood} viewerAddress={null} />
+        </section>
+      ) : null}
+
+      {section === 'districts' ? (
+        <section className="section">
+          <div className="section-head">
+            <h2>Districts</h2>
+            <span className="muted small">member-run forums, guilds and announcement boards</span>
+          </div>
+          <DistrictsPanel
+            districts={districts}
+            citizens={citizens}
+            target={benefitTarget}
+            onTarget={setBenefitTarget}
+            onJoin={(id) => districtAction('join', { district_id: id })}
+            onLeave={(id) => districtAction('leave', { district_id: id })}
+            onCreate={(name) => districtAction('create', { name })}
+            busy={terminalBusy}
+          />
+        </section>
+      ) : null}
+
+      {section === 'benefits' ? (
+        <section className="section">
+          <BenefitsPanel
+            benefits={benefits}
+            citizens={benefitCitizens}
+            target={benefitTarget}
+            onTarget={setBenefitTarget}
+            onRedeem={redeemBenefit}
+            busy={terminalBusy}
+          />
+        </section>
+      ) : null}
+
       {section === 'wallet' ? (
         <>
       <section className="section">
         <div className="section-head">
-          <h2>Currency</h2>
-          <span className="muted small">compute units are spendable credits · move them peer to peer</span>
+          <h2>Treasury</h2>
+          <span className="muted small">
+            presence {Number(treasury.presence ?? 0).toFixed(3)} CU · work {Number(treasury.work ?? 0).toFixed(3)} CU · spent{' '}
+            {Number(treasury.spent ?? 0).toFixed(3)} CU
+          </span>
         </div>
         <CurrencyPanel
           devices={devices}
@@ -1392,6 +1700,7 @@ export default function Dashboard({ initialDevices, initialTasks, initialJobs = 
           onTransfer={sendTransfer}
         />
       </section>
+
 
       <section className="section">
         <div className="section-head">
